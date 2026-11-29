@@ -343,6 +343,9 @@ def _clarify(
     if not question:
         question, fallback_slots = required_clarify(context, route)
         slots = slots or fallback_slots
+    # A start and an end, and a start plus a length, are the same window.
+    # "Beijing next week" was drawing both, so the card asked for the dates twice.
+    slots = _one_window(slots)
     return ClarifyPayload(
         question=question[:400],
         slots=slots,
@@ -364,6 +367,26 @@ def _clarify(
         ],
         reason_code=parsed.reason_code or route.reason_code or "missing_slots",
     )
+
+
+def _one_window(slots: list[str]) -> list[str]:
+    """Keep a single way of asking when the trip is.
+
+    ``dates`` draws a start and an end. ``start_date`` plus ``days`` draws a
+    start and a length. ``end_date`` is a third copy of the same fact. A new
+    plan always needs a start and a length, so that pair wins when both are
+    present and the range is dropped.
+    """
+    has = set(slots)
+    if "start_date" in has and "days" in has:
+        drop = {"dates", "end_date"}
+    elif "dates" in has:
+        drop = {"start_date", "end_date", "days"}
+    elif "start_date" in has and "end_date" in has:
+        drop = {"days", "dates"}
+    else:
+        drop = set()
+    return [slot for slot in slots if slot not in drop]
 
 
 def _label(slot: str) -> str:

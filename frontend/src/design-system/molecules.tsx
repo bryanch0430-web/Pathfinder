@@ -960,6 +960,19 @@ export function TripContextForm({
   );
 }
 
+/** A start-and-end and a start-plus-length are the same window. Show one. */
+function oneWindow(slots: string[]): string[] {
+  const has = (name: string) => slots.includes(name);
+  const drop = has("start_date") && has("days")
+    ? ["dates", "end_date"]
+    : has("dates")
+      ? ["start_date", "end_date", "days"]
+      : has("start_date") && has("end_date")
+        ? ["days", "dates"]
+        : [];
+  return drop.length ? slots.filter((slot) => !drop.includes(slot)) : slots;
+}
+
 export function ClarifyCard({
   payload,
   values,
@@ -979,7 +992,9 @@ export function ClarifyCard({
   // Older stored clarify cards were made before the backend added the currency
   // field. If the question itself asks about a currency, show the field anyway.
   const asksCurrency = /currency|(HKD|TWD|JPY|USD|EUR|GBP)/i.test(payload.question);
-  const slots = asksCurrency && !payload.slots.includes("currency") ? [...payload.slots, "currency"] : payload.slots;
+  const slots = oneWindow(
+    asksCurrency && !payload.slots.includes("currency") ? [...payload.slots, "currency"] : payload.slots,
+  );
   const slotsOnly = slots.length > 0;
   // A number the trip could not take (a party of -2) flags its field and holds Continue;
   // an empty field is just unanswered and the backend still re-asks anything missing.
@@ -1030,7 +1045,7 @@ export function ClarifyCard({
         </Text>
       </div>
       <div className="pf-form-grid">
-        {payload.slots.map((slot) => {
+        {slots.map((slot) => {
           const label =
             payload.labels[payload.slots.indexOf(slot)] ??
             slot.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());

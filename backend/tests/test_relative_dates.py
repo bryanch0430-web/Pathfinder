@@ -87,3 +87,23 @@ def test_date_question_does_not_add_a_currency_field():
     )
     clarify = _clarify(parsed, context, None, RoutePayload(intent="plan", need_clarification=True, date_window="December 2026"))
     assert clarify.slots == ["start_date"]
+
+
+def test_a_new_plan_asks_for_the_window_once():
+    """Start/end and start/length are the same fact. The card must not draw both."""
+    from app.understand.pipeline import _clarify
+    from app.understand.schemas import ParsedIntent
+
+    context = TripContext(session_id="beijing", destination="Beijing")
+    parsed = ParsedIntent(
+        intent="plan",
+        confidence=0.9,
+        missing_slots=["dates", "start_date", "end_date", "days", "origin", "party_size", "budget"],
+        question="Where are you leaving from, and which dates or how many days?",
+    )
+    clarify = _clarify(parsed, context, None, RoutePayload(intent="plan", need_clarification=True))
+    assert "dates" not in clarify.slots
+    assert "end_date" not in clarify.slots
+    assert clarify.slots.count("start_date") == 1
+    assert "days" in clarify.slots
+    assert "origin" in clarify.slots
